@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Smart Women Safety AI</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page">
+    <!-- Profile Section -->
+    <div class="profile-header" id="profileSection">
+      <div class="profile-avatar" id="profileAvatar">?</div>
+      <div>
+        <h2 id="profileName">Loading...</h2>
+        <p class="text-muted" id="profileInfo"></p>
+      </div>
+    </div>
+
+    <!-- SOS Button -->
+    <div class="sos-container">
+      <button class="sos-btn" onclick="handleSOS()" id="sosButton">
+        <span class="sos-icon">🚨</span>
+        <span class="sos-text">SOS</span>
+      </button>
+      <p class="sos-label">Press for Emergency Alert</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <h2 style="margin-bottom:8px">Quick Actions</h2>
+    <div class="dash-grid">
+      <a href="contacts.html" class="dash-card" id="dashContacts">
+        <div class="card-icon icon-purple">👥</div>
+        <h3>Emergency Contacts</h3>
+        <p>Manage your trusted contacts</p>
+      </a>
+      <a href="history.html" class="dash-card" id="dashHistory">
+        <div class="card-icon icon-red">📋</div>
+        <h3>Alert History</h3>
+        <p>View past SOS alerts</p>
+      </a>
+      <a href="location.html" class="dash-card" id="dashLocation">
+        <div class="card-icon icon-blue">📍</div>
+        <h3>Live Location</h3>
+        <p>Share your real-time location</p>
+      </a>
+      <a href="nearby.html" class="dash-card" id="dashNearby">
+        <div class="card-icon icon-green">🏥</div>
+        <h3>Nearby Help</h3>
+        <p>Find police, hospitals nearby</p>
+      </a>
+      <a href="tips.html" class="dash-card" id="dashTips">
+        <div class="card-icon icon-amber">💡</div>
+        <h3>Safety Tips</h3>
+        <p>Self-defense and safety advice</p>
+      </a>
+      <div class="dash-card" onclick="showFakeCallPicker()" id="dashFakeCall" style="cursor:pointer">
+        <div class="card-icon icon-pink">📞</div>
+        <h3>Fake Call</h3>
+        <p>Simulate an incoming call</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fake Call Caller Picker Modal -->
+  <div class="modal-overlay hidden" id="fakeCallModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Choose Caller</h3>
+        <button class="modal-close" onclick="closeFakeCallPicker()">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="btn btn-ghost btn-block" onclick="startFakeCall('Mom', '👩')">👩 Mom</button>
+        <button class="btn btn-ghost btn-block" onclick="startFakeCall('Dad', '👨')">👨 Dad</button>
+        <button class="btn btn-ghost btn-block" onclick="startFakeCall('Police', '👮')">👮 Police</button>
+        <button class="btn btn-ghost btn-block" onclick="startFakeCall('Friend', '🧑')">🧑 Friend</button>
+        <div class="form-row mt-1">
+          <input type="text" id="customCaller" class="form-input" placeholder="Custom name...">
+          <button class="btn btn-primary btn-sm" onclick="startFakeCall(document.getElementById('customCaller').value||'Unknown','📱')">Call</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fake Call Screen -->
+  <div class="fakecall-screen" id="fakeCallScreen">
+    <div class="fakecall-avatar" id="fakeCallAvatar">📱</div>
+    <div class="fakecall-name" id="fakeCallName">Unknown</div>
+    <div class="fakecall-status">Incoming Call...</div>
+    <div class="fakecall-actions">
+      <button class="fakecall-btn reject" onclick="endFakeCall()" id="fakeCallReject">✕</button>
+      <button class="fakecall-btn accept" onclick="acceptFakeCall()" id="fakeCallAccept">📞</button>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script src="js/voice.js"></script>
+  <script>
+    if (!requireAuth()) { /* redirected */ }
+    renderNavbar('dashboard');
+
+    // Load profile
+    const user = getUser();
+    if (user) {
+      document.getElementById('profileAvatar').textContent = user.name ? user.name[0].toUpperCase() : '?';
+      document.getElementById('profileName').textContent = 'Hello, ' + user.name + '!';
+      document.getElementById('profileInfo').textContent = '@' + user.username + ' • ' + (user.phone_number || '');
+    }
+
+    async function handleSOS() {
+      const btn = document.getElementById('sosButton');
+      btn.style.pointerEvents = 'none';
+      try {
+        await triggerSOS();
+      } finally {
+        setTimeout(() => { btn.style.pointerEvents = 'auto'; }, 3000);
+      }
+    }
+
+    // Fake Call
+    let fakeCallAudio = null;
+
+    function showFakeCallPicker() {
+      document.getElementById('fakeCallModal').classList.remove('hidden');
+    }
+    function closeFakeCallPicker() {
+      document.getElementById('fakeCallModal').classList.add('hidden');
+    }
+
+    function startFakeCall(name, emoji) {
+      closeFakeCallPicker();
+      document.getElementById('fakeCallName').textContent = name;
+      document.getElementById('fakeCallAvatar').textContent = emoji;
+      document.getElementById('fakeCallScreen').classList.add('show');
+
+      // Play ringtone using oscillator
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 440;
+        gain.gain.value = 0.15;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        // Ring pattern
+        let ringing = true;
+        function ringPattern() {
+          if (!ringing) return;
+          osc.frequency.setValueAtTime(440, ctx.currentTime);
+          osc.frequency.setValueAtTime(520, ctx.currentTime + 0.2);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime);
+          gain.gain.setValueAtTime(0, ctx.currentTime + 0.4);
+          gain.gain.setValueAtTime(0.15, ctx.currentTime + 0.8);
+          gain.gain.setValueAtTime(0, ctx.currentTime + 1.2);
+          setTimeout(() => ringPattern(), 2000);
+        }
+
+        osc.start();
+        ringPattern();
+        fakeCallAudio = { ctx, osc, gain, stop: () => { ringing = false; osc.stop(); ctx.close(); } };
+      } catch (e) {}
+
+      // Vibrate if available
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+    }
+
+    function acceptFakeCall() {
+      if (fakeCallAudio) fakeCallAudio.stop();
+      document.querySelector('.fakecall-status').textContent = 'Connected — 00:00';
+      document.querySelector('.fakecall-actions').innerHTML = `
+        <button class="fakecall-btn reject" onclick="endFakeCall()">End Call</button>`;
+      let sec = 0;
+      const timer = setInterval(() => {
+        sec++;
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        const el = document.querySelector('.fakecall-status');
+        if (el) el.textContent = 'Connected — ' + m + ':' + s;
+        else clearInterval(timer);
+      }, 1000);
+    }
+
+    function endFakeCall() {
+      if (fakeCallAudio) { fakeCallAudio.stop(); fakeCallAudio = null; }
+      document.getElementById('fakeCallScreen').classList.remove('show');
+      document.querySelector('.fakecall-status').textContent = 'Incoming Call...';
+      document.querySelector('.fakecall-actions').innerHTML = `
+        <button class="fakecall-btn reject" onclick="endFakeCall()">✕</button>
+        <button class="fakecall-btn accept" onclick="acceptFakeCall()">📞</button>`;
+    }
+  </script>
+</body>
+</html>

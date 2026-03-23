@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Smart Women Safety AI - An AI powered emergency and safety system designed to help women quickly send alerts and get help during dangerous situations.">
+  <title>Smart Women Safety AI</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="hero">
+    <div class="hero-logo">🛡️</div>
+    <h1>Smart Women Safety AI</h1>
+    <p>An AI powered emergency and safety system designed to help women quickly send alerts and get help during dangerous situations.</p>
+    <div class="hero-btns">
+      <a href="login.html" class="btn btn-primary btn-lg" id="heroLoginBtn">Login</a>
+      <a href="register.html" class="btn btn-outline btn-lg" id="heroRegisterBtn">Register</a>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    // If already logged in, redirect
+    if (isLoggedIn()) {
+      window.location.href = isAdmin() ? 'admin.html' : 'dashboard.html';
+    }
+    initTheme();
+  </script>
+</body>
+</html>

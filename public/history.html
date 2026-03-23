@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alert History - Smart Women Safety AI</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page page-mid">
+    <div class="section-header">
+      <h2>📋 SOS Alert History</h2>
+    </div>
+    <div id="historyList"><div class="spinner"></div></div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script src="js/voice.js"></script>
+  <script>
+    if (!requireAuth()) {}
+    renderNavbar('history');
+
+    async function loadHistory() {
+      const container = document.getElementById('historyList');
+      try {
+        const alerts = await apiFetch('/api/sos/history');
+        if (alerts.length === 0) {
+          container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>No SOS alerts recorded yet.</p></div>';
+          return;
+        }
+        container.innerHTML = `
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Date & Time</th><th>Location</th><th>Status</th><th>Map</th></tr>
+              </thead>
+              <tbody>
+                ${alerts.map((a, i) => `
+                  <tr>
+                    <td>${i + 1}</td>
+                    <td>${formatDate(a.timestamp)}</td>
+                    <td style="font-size:0.85rem">${a.latitude.toFixed(4)}, ${a.longitude.toFixed(4)}</td>
+                    <td><span class="badge badge-${a.alert_status === 'sent' ? 'warning' : a.alert_status === 'resolved' ? 'success' : 'info'}">${a.alert_status}</span></td>
+                    <td><a href="https://www.google.com/maps?q=${a.latitude},${a.longitude}" target="_blank" class="btn btn-ghost btn-sm">View</a></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } catch (err) {
+        container.innerHTML = '<p class="text-muted text-center">Failed to load history.</p>';
+      }
+    }
+    loadHistory();
+  </script>
+</body>
+</html>

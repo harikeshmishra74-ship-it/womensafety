@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register - Smart Women Safety AI</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page page-narrow">
+    <div class="card" style="margin-top:40px">
+      <div class="card-header text-center">
+        <div style="font-size:2.5rem;margin-bottom:12px">🛡️</div>
+        <h2>Create Account</h2>
+        <p>Join Smart Women Safety AI to stay protected</p>
+      </div>
+
+      <form id="registerForm" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" class="form-input" placeholder="Enter your full name" required>
+        </div>
+        <div class="form-group">
+          <label for="regUsername">Username</label>
+          <input type="text" id="regUsername" class="form-input" placeholder="Choose a username" required>
+        </div>
+        <div class="form-group">
+          <label for="regPhone">Phone Number</label>
+          <div class="form-row">
+            <input type="tel" id="regPhone" class="form-input" placeholder="Enter phone number" required>
+            <button type="button" class="btn btn-outline btn-sm" id="sendOtpBtn" onclick="sendOtp()">Send OTP</button>
+          </div>
+        </div>
+        <div class="form-group hidden" id="otpGroup">
+          <label for="regOtp">Enter OTP</label>
+          <div class="form-row">
+            <input type="text" id="regOtp" class="form-input" placeholder="Enter 6-digit OTP" maxlength="6">
+            <button type="button" class="btn btn-success btn-sm" id="verifyOtpBtn" onclick="verifyOtp()">Verify</button>
+          </div>
+          <small class="text-muted mt-1" style="display:block" id="otpHint"></small>
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Password</label>
+          <input type="password" id="regPassword" class="form-input" placeholder="Create a password" required minlength="6">
+        </div>
+        <div class="form-group">
+          <label for="regConfirm">Confirm Password</label>
+          <input type="password" id="regConfirm" class="form-input" placeholder="Confirm your password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg mt-2" id="registerBtn" disabled>Register</button>
+      </form>
+
+      <p class="text-center mt-2 text-muted">
+        Already have an account? <a href="login.html">Login here</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    if (isLoggedIn()) window.location.href = 'dashboard.html';
+    renderNavbar('register');
+
+    let otpVerified = false;
+    let generatedOtp = '';
+
+    async function sendOtp() {
+      const phone = document.getElementById('regPhone').value.trim();
+      if (!phone || phone.length < 10) {
+        showToast('Please enter a valid phone number', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('sendOtpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      try {
+        const data = await apiFetch('/api/otp/send', {
+          method: 'POST',
+          body: JSON.stringify({ phone_number: phone })
+        });
+
+        document.getElementById('otpGroup').classList.remove('hidden');
+        if (data.demo) {
+          document.getElementById('otpHint').textContent = 'Demo OTP: ' + data.demo_otp;
+          showToast('OTP sent (Demo Mode)', 'info');
+        } else {
+          document.getElementById('otpHint').textContent = 'OTP sent to your phone.';
+          showToast('OTP sent to your phone!', 'success');
+        }
+        btn.textContent = 'Resend';
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function verifyOtp() {
+      const phone = document.getElementById('regPhone').value.trim();
+      const otp = document.getElementById('regOtp').value.trim();
+      
+      const btn = document.getElementById('verifyOtpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+
+      try {
+        await apiFetch('/api/otp/verify', {
+          method: 'POST',
+          body: JSON.stringify({ phone_number: phone, otp: otp })
+        });
+
+        otpVerified = true;
+        document.getElementById('registerBtn').disabled = false;
+        btn.textContent = '✓ Verified';
+        btn.disabled = true;
+        document.getElementById('regOtp').disabled = true;
+        document.getElementById('regPhone').disabled = true;
+        document.getElementById('sendOtpBtn').disabled = true;
+        showToast('Phone number verified!', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Verify';
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      if (!otpVerified) { showToast('Please verify your phone number first.', 'error'); return; }
+
+      const password = document.getElementById('regPassword').value;
+      const confirm = document.getElementById('regConfirm').value;
+      if (password !== confirm) { showToast('Passwords do not match.', 'error'); return; }
+
+      const btn = document.getElementById('registerBtn');
+      btn.disabled = true;
+      btn.textContent = 'Registering...';
+
+      try {
+        await apiFetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('regName').value.trim(),
+            username: document.getElementById('regUsername').value.trim(),
+            phone_number: document.getElementById('regPhone').value.trim(),
+            password
+          })
+        });
+        showToast('Registration successful! Please login.', 'success');
+        setTimeout(() => window.location.href = 'login.html', 1500);
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Register';
+      }
+    }
+  </script>
+</body>
+</html>

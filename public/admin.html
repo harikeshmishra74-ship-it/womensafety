@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Smart Women Safety AI</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page">
+    <h1 style="margin-bottom:4px">Admin Dashboard</h1>
+    <p class="text-muted mb-2">Monitor all users, contacts, and emergency alerts</p>
+
+    <!-- Stats -->
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card"><div class="stat-value" id="statUsers">—</div><div class="stat-label">Registered Users</div></div>
+      <div class="stat-card"><div class="stat-value" id="statContacts">—</div><div class="stat-label">Emergency Contacts</div></div>
+      <div class="stat-card"><div class="stat-value" id="statAlerts">—</div><div class="stat-label">SOS Alerts</div></div>
+    </div>
+
+    <!-- Tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" onclick="showTab('users')" id="tabUsers">👥 Users</button>
+      <button class="btn btn-ghost btn-sm" onclick="showTab('contacts')" id="tabContacts">📞 Contacts</button>
+      <button class="btn btn-ghost btn-sm" onclick="showTab('sos')" id="tabSos">🚨 SOS Alerts</button>
+    </div>
+
+    <!-- Users Table -->
+    <div id="usersSection">
+      <div id="usersTable"><div class="spinner"></div></div>
+    </div>
+
+    <!-- Contacts Table -->
+    <div id="contactsSection" class="hidden">
+      <div id="adminContactsTable"><div class="spinner"></div></div>
+    </div>
+
+    <!-- SOS Table -->
+    <div id="sosSection" class="hidden">
+      <div id="sosTable"><div class="spinner"></div></div>
+    </div>
+
+    <!-- User Detail Modal -->
+    <div class="modal-overlay hidden" id="userDetailModal">
+      <div class="modal" style="max-width:600px">
+        <div class="modal-header">
+          <h3>User Details</h3>
+          <button class="modal-close" onclick="document.getElementById('userDetailModal').classList.add('hidden')">✕</button>
+        </div>
+        <div id="userDetailContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    if (!requireAdmin()) {}
+    renderNavbar('admin');
+
+    let allUsers = [], allContacts = [], allSos = [];
+
+    function showTab(tab) {
+      ['users', 'contacts', 'sos'].forEach(t => {
+        document.getElementById(t + 'Section').classList.toggle('hidden', t !== tab);
+        document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).className = t === tab ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+      });
+    }
+
+    async function loadAll() {
+      try {
+        [allUsers, allContacts, allSos] = await Promise.all([
+          apiFetch('/api/admin/users'),
+          apiFetch('/api/admin/contacts'),
+          apiFetch('/api/admin/sos')
+        ]);
+
+        document.getElementById('statUsers').textContent = allUsers.length;
+        document.getElementById('statContacts').textContent = allContacts.length;
+        document.getElementById('statAlerts').textContent = allSos.length;
+
+        renderUsers();
+        renderContacts();
+        renderSos();
+      } catch (err) {
+        showToast('Failed to load data: ' + err.message, 'error');
+      }
+    }
+
+    function renderUsers() {
+      if (allUsers.length === 0) {
+        document.getElementById('usersTable').innerHTML = '<p class="text-muted text-center">No users registered yet.</p>';
+        return;
+      }
+      document.getElementById('usersTable').innerHTML = `
+        <div class="table-container">
+          <table>
+            <thead><tr><th>#</th><th>Name</th><th>Username</th><th>Phone</th><th>Registered</th><th>Verified</th><th>Actions</th></tr></thead>
+            <tbody>${allUsers.map((u, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td><strong>${u.name}</strong></td>
+                <td>@${u.username}</td>
+                <td>${u.phone_number}</td>
+                <td style="font-size:0.85rem">${formatDate(u.registration_date)}</td>
+                <td><span class="badge ${u.verified_status ? 'badge-success' : 'badge-warning'}">${u.verified_status ? 'Yes' : 'No'}</span></td>
+                <td><button class="btn btn-ghost btn-sm" onclick="viewUser('${u._id}')">View</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderContacts() {
+      if (allContacts.length === 0) {
+        document.getElementById('adminContactsTable').innerHTML = '<p class="text-muted text-center">No contacts added yet.</p>';
+        return;
+      }
+      document.getElementById('adminContactsTable').innerHTML = `
+        <div class="table-container">
+          <table>
+            <thead><tr><th>#</th><th>Contact Name</th><th>Phone</th><th>Relationship</th><th>Linked User</th></tr></thead>
+            <tbody>${allContacts.map((c, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${c.name}</td>
+                <td>${c.phone_number}</td>
+                <td>${c.relationship}</td>
+                <td>${c.user_id ? (c.user_id.name || c.user_id.username || '—') : '—'}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderSos() {
+      if (allSos.length === 0) {
+        document.getElementById('sosTable').innerHTML = '<p class="text-muted text-center">No SOS alerts yet.</p>';
+        return;
+      }
+      document.getElementById('sosTable').innerHTML = `
+        <div class="table-container">
+          <table>
+            <thead><tr><th>#</th><th>User</th><th>Phone</th><th>Location</th><th>Time</th><th>Status</th><th>Map</th></tr></thead>
+            <tbody>${allSos.map((s, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${s.user_name}</td>
+                <td>${s.phone_number}</td>
+                <td style="font-size:0.85rem">${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}</td>
+                <td style="font-size:0.85rem">${formatDate(s.timestamp)}</td>
+                <td><span class="badge badge-${s.alert_status === 'sent' ? 'warning' : 'success'}">${s.alert_status}</span></td>
+                <td><a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" class="btn btn-ghost btn-sm">View</a></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    async function viewUser(id) {
+      try {
+        const data = await apiFetch('/api/admin/user/' + id);
+        const u = data.user;
+        let html = `
+          <div class="profile-header" style="margin-bottom:20px">
+            <div class="profile-avatar">${u.name[0]}</div>
+            <div>
+              <h3>${u.name}</h3>
+              <p class="text-muted">@${u.username} • ${u.phone_number}</p>
+              <span class="badge ${u.verified_status ? 'badge-success' : 'badge-warning'}">${u.verified_status ? 'Verified' : 'Unverified'}</span>
+            </div>
+          </div>
+          <p class="text-muted" style="font-size:0.85rem;margin-bottom:16px">Registered: ${formatDate(u.registration_date)}</p>`;
+
+        html += `<h4 style="margin-bottom:8px">Emergency Contacts (${data.contacts.length})</h4>`;
+        if (data.contacts.length > 0) {
+          html += data.contacts.map(c => `<div class="card" style="padding:12px;margin-bottom:8px"><strong>${c.name}</strong> — ${c.phone_number} (${c.relationship})</div>`).join('');
+        } else {
+          html += '<p class="text-muted" style="font-size:0.85rem">No contacts</p>';
+        }
+
+        html += `<h4 style="margin:16px 0 8px">SOS Alerts (${data.sosAlerts.length})</h4>`;
+        if (data.sosAlerts.length > 0) {
+          html += data.sosAlerts.map(s => `<div class="card" style="padding:12px;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <span style="font-size:0.85rem">${formatDate(s.timestamp)} — ${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}</span>
+              <a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" class="btn btn-ghost btn-sm">Map</a>
+            </div>
+          </div>`).join('');
+        } else {
+          html += '<p class="text-muted" style="font-size:0.85rem">No alerts</p>';
+        }
+
+        document.getElementById('userDetailContent').innerHTML = html;
+        document.getElementById('userDetailModal').classList.remove('hidden');
+      } catch (err) {
+        showToast('Failed to load user details', 'error');
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
